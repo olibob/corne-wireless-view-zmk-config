@@ -1,120 +1,376 @@
 /*
- * Copyright (c) 2020 The ZMK Contributors
+ * Corne wireless (Typeractive, nice!nano v2 + nice!view) — ZMK v0.3
  *
- * SPDX-License-Identifier: MIT
+ * AZERTY-style layout for a computer set to a US QWERTY layout:
+ *   - macOS:   "U.S." (or "ABC")
+ *   - Windows: "United States-International"
+ *   - Linux:   "English (US, intl., with dead keys)"
+ *
+ * Accents are typed by the keyboard itself (macros), so they need to know
+ * which OS you are on: ADJ layer → "OS" key toggles Mac ⇄ Win/Linux.
+ * The nice!view shows "Win" while Win/Linux mode is on.
+ *
+ * Reaching the layers (hold the thumb key):
+ *   FUN  = left outer thumb        NUM = right middle thumb (tap: Backspace)
+ *   NAV  = left middle thumb (tap: Tab)
+ *   SYM  = right inner thumb (tap: Enter)
+ *   ACC  = right outer thumb (accents)
+ *   ADJ  = hold NAV + SYM together (Bluetooth, USB/BLE, OS toggle, bootloader)
+ *
+ * Key positions (used by combos and home-row mods):
+ *    0  1  2  3  4  5     6  7  8  9 10 11
+ *   12 13 14 15 16 17    18 19 20 21 22 23
+ *   24 25 26 27 28 29    30 31 32 33 34 35
+ *            36 37 38    39 40 41
  */
 
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/outputs.h>
 #include <dt-bindings/zmk/pointing.h>
+
+#define BASE  0
+#define WIN   1
+#define NUM   2
+#define SYM   3
+#define SYM_W 4
+#define NAV   5
+#define FUN   6
+#define ACC   7
+#define ACC_W 8
+#define ADJ   9
+
+#define KEYS_L 0 1 2 3 4 5 12 13 14 15 16 17 24 25 26 27 28 29
+#define KEYS_R 6 7 8 9 10 11 18 19 20 21 22 23 30 31 32 33 34 35
+#define THUMBS 36 37 38 39 40 41
+
+#define HYPER LS(LA(LC(LGUI)))
+
+/* ---------------------------------------------------------------------------
+ * Helpers to generate macros and mod-morphs
+ * ------------------------------------------------------------------------- */
+
+// Two-key sequence (dead key + letter, or key + Space)
+#define SEQ(name, a, b) \
+    / { macros { name: name { \
+        compatible = "zmk,behavior-macro"; \
+        #binding-cells = <0>; \
+        wait-ms = <10>; \
+        tap-ms = <15>; \
+        bindings = <a>, <b>; \
+    }; }; };
+
+// Plain binding, or a different one while Shift is held
+#define MM(name, plain, shifted) \
+    / { behaviors { name: name { \
+        compatible = "zmk,behavior-mod-morph"; \
+        #binding-cells = <0>; \
+        bindings = <plain>, <shifted>; \
+        mods = <(MOD_LSFT|MOD_RSFT)>; \
+    }; }; };
+
+// Accented letter made with a dead key on both OSes.
+// Creates &id_m (Mac) and &id_w (Win/Linux); Shift gives the capital.
+#define DEADKEY(id, mac_dead, win_dead, letter) \
+    SEQ(id##_ml, &kp mac_dead, &kp letter) \
+    SEQ(id##_mu, &kp mac_dead, &kp LS(letter)) \
+    SEQ(id##_wl, &kp win_dead, &kp letter) \
+    SEQ(id##_wu, &kp win_dead, &kp LS(letter)) \
+    MM(id##_m, &id##_ml, &id##_mu) \
+    MM(id##_w, &id##_wl, &id##_wu)
+
+// Character made with a single chord on both OSes
+#define CHORD(id, mac_lo, mac_up, win_lo, win_up) \
+    MM(id##_m, &kp mac_lo, &kp mac_up) \
+    MM(id##_w, &kp win_lo, &kp win_up)
+
+/* ---------------------------------------------------------------------------
+ * Accents
+ *   Mac (U.S.):    Option+`  grave    Option+i  circumflex
+ *                  Option+u  diaeresis Option+e acute
+ *   Win/Linux (US-Intl): `  grave     Shift+6 (^) circumflex
+ *                  Shift+' (") diaeresis   AltGr = right Alt
+ * ------------------------------------------------------------------------- */
+
+DEADKEY(a_grv, LA(GRAVE), GRAVE,     A)   // à À
+DEADKEY(a_crc, LA(I),     LS(N6),    A)   // â Â
+DEADKEY(a_trm, LA(U),     LS(SQT),   A)   // ä Ä
+DEADKEY(e_grv, LA(GRAVE), GRAVE,     E)   // è È
+DEADKEY(e_crc, LA(I),     LS(N6),    E)   // ê Ê
+DEADKEY(e_trm, LA(U),     LS(SQT),   E)   // ë Ë
+DEADKEY(i_crc, LA(I),     LS(N6),    I)   // î Î
+DEADKEY(i_trm, LA(U),     LS(SQT),   I)   // ï Ï
+DEADKEY(o_crc, LA(I),     LS(N6),    O)   // ô Ô
+DEADKEY(o_trm, LA(U),     LS(SQT),   O)   // ö Ö
+DEADKEY(u_grv, LA(GRAVE), GRAVE,     U)   // ù Ù
+DEADKEY(u_crc, LA(I),     LS(N6),    U)   // û Û
+DEADKEY(u_trm, LA(U),     LS(SQT),   U)   // ü Ü
+
+// é É: dead key on Mac, AltGr+e on Win/Linux
+SEQ(e_acu_ml, &kp LA(E), &kp E)
+SEQ(e_acu_mu, &kp LA(E), &kp LS(E))
+MM(e_acu_m, &e_acu_ml, &e_acu_mu)
+MM(e_acu_w, &kp RA(E), &kp RA(LS(E)))
+
+CHORD(c_ced, LA(C),      LA(LS(C)),   RA(COMMA), RA(LS(COMMA)))  // ç Ç
+CHORD(oe,    LA(Q),      LA(LS(Q)),   RA(K),     RA(LS(K)))      // œ Œ (Win: Linux only)
+CHORD(ae,    LA(SQT),    LA(LS(SQT)), RA(Z),     RA(LS(Z)))      // æ Æ
+CHORD(lguil, LA(BSLH),   LA(BSLH),    RA(LBKT),  RA(LBKT))       // «
+CHORD(rguil, LA(LS(BSLH)), LA(LS(BSLH)), RA(RBKT), RA(RBKT))     // »
+CHORD(euro,  LA(LS(N2)), LA(LS(N2)),  RA(N5),    RA(N5))         // €
+
+/* Win/Linux mode: on US-Intl, ' " ` ^ ~ are dead keys. These send the
+ * symbol followed by Space so they come out straight away. */
+SEQ(dk_sqt,   &kp SQT,   &kp SPACE)
+SEQ(dk_dqt,   &kp DQT,   &kp SPACE)
+SEQ(dk_grv,   &kp GRAVE, &kp SPACE)
+SEQ(dk_caret, &kp CARET, &kp SPACE)
+SEQ(dk_tilde, &kp TILDE, &kp SPACE)
+MM(sqt_w, &dk_sqt, &dk_dqt)
+
+/* AZERTY-like bottom row: Shift gives what AZERTY gives */
+MM(az_comma, &kp COMMA, &kp QMARK)   // ,  ?
+MM(az_semi,  &kp SEMI,  &kp DOT)     // ;  .
+MM(az_colon, &kp COLON, &kp SLASH)   // :  /
 
 / {
     behaviors {
-        HMR: HMR {
+        // Home-row mods, "timeless" settings (github.com/urob/zmk-config).
+        // A mod only activates when the other hand presses a key, and not
+        // while you are typing fast (require-prior-idle-ms).
+        hml: home_row_mod_left {
             compatible = "zmk,behavior-hold-tap";
-            label = "HMR";
-            bindings = <&kp>, <&kp>;
-
             #binding-cells = <2>;
+            bindings = <&kp>, <&kp>;
+            flavor = "balanced";
             tapping-term-ms = <280>;
             quick-tap-ms = <175>;
+            require-prior-idle-ms = <150>;
+            hold-trigger-key-positions = <KEYS_R THUMBS>;
             hold-trigger-on-release;
-            flavor = "balanced";
         };
 
-        HML: HML {
+        hmr: home_row_mod_right {
             compatible = "zmk,behavior-hold-tap";
-            label = "HML";
-            bindings = <&kp>, <&kp>;
-
             #binding-cells = <2>;
+            bindings = <&kp>, <&kp>;
+            flavor = "balanced";
             tapping-term-ms = <280>;
             quick-tap-ms = <175>;
+            require-prior-idle-ms = <150>;
+            hold-trigger-key-positions = <KEYS_L THUMBS>;
             hold-trigger-on-release;
+        };
+
+        // Shift (F and J): same, but without require-prior-idle-ms so that
+        // capitals work while typing fast.
+        hsl: home_row_shift_left {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            bindings = <&kp>, <&kp>;
             flavor = "balanced";
+            tapping-term-ms = <280>;
+            quick-tap-ms = <175>;
+            hold-trigger-key-positions = <KEYS_R THUMBS>;
+            hold-trigger-on-release;
+        };
+
+        hsr: home_row_shift_right {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            bindings = <&kp>, <&kp>;
+            flavor = "balanced";
+            tapping-term-ms = <280>;
+            quick-tap-ms = <175>;
+            hold-trigger-key-positions = <KEYS_L THUMBS>;
+            hold-trigger-on-release;
         };
     };
 
     combos {
         compatible = "zmk,combos";
 
+        // J + K + L together = Escape
         esc {
             bindings = <&kp ESCAPE>;
             key-positions = <19 20 21>;
-            layers = <0>;
+            layers = <BASE>;
+        };
+    };
+
+    conditional_layers {
+        compatible = "zmk,conditional-layers";
+
+        adjust {
+            if-layers = <NAV SYM>;
+            then-layer = <ADJ>;
+        };
+
+        sym_win {
+            if-layers = <SYM WIN>;
+            then-layer = <SYM_W>;
+        };
+
+        acc_win {
+            if-layers = <ACC WIN>;
+            then-layer = <ACC_W>;
         };
     };
 
     keymap {
         compatible = "zmk,keymap";
 
-        default_layer {
-            // -----------------------------------------------------------------------------------------
-            // |  TAB |  Q  |  W  |  E  |  R  |  T  |   |  Y  |  U   |  I  |  O  |  P  | BKSP |
-            // | CTRL |  A  |  S  |  D  |  F  |  G  |   |  H  |  J   |  K  |  L  |  ;  |  '   |
-            // | SHFT |  Z  |  X  |  C  |  V  |  B  |   |  N  |  M   |  ,  |  .  |  /  | ESC  |
-            //                    | GUI | LWR | SPC |   | ENT | RSE  | ALT |
-
+        base_layer {
+            // ╭──────┬──────┬──────┬──────┬──────┬──────╮ ╭──────┬──────┬──────┬──────┬──────┬──────╮
+            // │ Tab  │  A   │  Z   │  E   │  R   │  T   │ │  Y   │  U   │  I   │  O   │  P   │ Bspc │
+            // │ Esc  │Ctl Q │Alt S │Cmd D │Sft F │Hyp G │ │Hyp H │Sft J │Cmd K │Alt L │Ctl M │  é   │
+            // │Shift │  W   │  X   │  C   │  V   │  B   │ │  N   │ , ?  │ ; .  │ : /  │  !   │ ' "  │
+            // ╰──────┴──────┴──────┼──────┼──────┼──────┤ ├──────┼──────┼──────┼──────┴──────┴──────╯
+            //                      │ FUN  │NAV/Tb│Space │ │SYM/⏎ │NUM/⌫ │ ACC  │
+            //                      ╰──────┴──────┴──────╯ ╰──────┴──────┴──────╯
             display-name = "Base";
             bindings = <
-&kp TAB            &kp A         &kp Z            &kp E                &kp R              &kp T                      &kp Y                    &kp U               &kp I                 &kp O             &kp P         &kp BSPC
-&kp DOUBLE_QUOTES  &HML LCTRL Q  &HML LEFT_ALT S  &HML LEFT_COMMAND D  &HML LEFT_SHIFT F  &HML LS(LA(LC(LGUI))) G    &HMR LS(LA(LC(RGUI))) H  &HMR RIGHT_SHIFT J  &HMR RIGHT_COMMAND K  &HMR RIGHT_ALT L  &HMR RCTRL M  &kp DOLLAR
-&kp LSHFT          &kp W         &kp X            &kp C                &kp V              &kp B                      &kp N                    &kp COMMA           &kp DOT               &kp COLON         &kp FSLH      &kp SEMICOLON
-                                                  &mo 3                &mo 1              &kp RETURN                 &kp SPACE                &lt 2 ESCAPE        &kp RIGHT_ALT
+&kp TAB    &kp A        &kp Z       &kp E       &kp R         &kp T          &kp Y          &kp U         &kp I       &kp O       &kp P        &kp BSPC
+&kp ESC    &hml LCTRL Q &hml LALT S &hml LGUI D &hsl LSHFT F  &hml HYPER G   &hmr HYPER H   &hsr RSHFT J  &hmr RGUI K &hmr LALT L &hmr RCTRL M &e_acu_m
+&kp LSHFT  &kp W        &kp X       &kp C       &kp V         &kp B          &kp N          &az_comma     &az_semi    &az_colon   &kp EXCL     &kp SQT
+                                    &mo FUN     &lt NAV TAB   &kp SPACE      &lt SYM RET    &lt NUM BSPC  &mo ACC
             >;
         };
 
-        lower_layer {
-            // -----------------------------------------------------------------------------------------
-            // |  TAB |  1  |  2  |  3  |  4  |  5  |   |  6  |  7  |  8  |  9  |  0  | BKSP |
-            // | BTCLR| BT1 | BT2 | BT3 | BT4 | BT5 |   | LFT | DWN |  UP | RGT |     |      |
-            // | SHFT |     |     |     |     |     |   |     |     |     |     |     |      |
-            //                    | GUI |     | SPC |   | ENT |     | ALT |
-
-            display-name = "Lower";
+        win_layer {
+            // Only active in Win/Linux mode (toggled from ADJ). Replaces é and ' on Base.
+            display-name = "Win";
             bindings = <
-&kp GRAVE  &kp LESS_THAN  &kp GREATER_THAN  &kp CARET     &kp HASH      &kp AT     &kp SINGLE_QUOTE  &kp EXCL   &kp PERCENT  &kp AMPERSAND  &kp LEFT_BRACE        &kp RIGHT_BRACE
-&kp TILDE  &kp NUMBER_1   &kp NUMBER_2      &kp NUMBER_3  &kp NUMBER_4  &kp N0     &kp LEFT          &kp DOWN   &kp UP       &kp RIGHT      &kp LEFT_PARENTHESIS  &kp RIGHT_PARENTHESIS
-&kp PIPE   &kp N5         &kp NUMBER_6      &kp N7        &kp N8        &kp N9     &kp UNDERSCORE    &kp MINUS  &kp PLUS     &kp ASTERISK   &kp LEFT_BRACKET      &kp RIGHT_BRACKET
-                                            &kp LGUI      &trans        &kp RET    &kp SPACE         &kp EQUAL  &kp EQUAL
+&trans  &trans  &trans  &trans  &trans  &trans     &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans     &trans  &trans  &trans  &trans  &trans  &e_acu_w
+&trans  &trans  &trans  &trans  &trans  &trans     &trans  &trans  &trans  &trans  &trans  &sqt_w
+                        &trans  &trans  &trans     &trans  &trans  &trans
             >;
         };
 
-        raise_layer {
-            // -----------------------------------------------------------------------------------------
-            // |  TAB |  !  |  @  |  #  |  $  |  %  |   |  ^  |  &  |  *  |  (  |  )  | BKSP |
-            // | CTRL |     |     |     |     |     |   |  -  |  =  |  [  |  ]  |  \  |  `   |
-            // | SHFT |     |     |     |     |     |   |  _  |  +  |  {  |  }  | "|" |  ~   |
-            //                    | GUI |     | SPC |   | ENT |     | ALT |
-
-            display-name = "Raise";
+        num_layer {
+            // ╭──────┬──────┬──────┬──────┬──────┬──────╮ ╭──────┬──────┬──────┬──────┬──────┬──────╮
+            // │      │      │      │      │      │      │ │  /   │  7   │  8   │  9   │  -   │      │
+            // │      │ Ctl  │ Alt  │ Cmd  │ Sft  │      │ │  *   │  4   │  5   │  6   │  +   │  =   │
+            // │      │      │      │      │      │      │ │  0   │  1   │  2   │  3   │  .   │  ,   │
+            // ╰──────┴──────┴──────┼──────┼──────┼──────┤ ├──────┼──────┼──────┼──────┴──────┴──────╯
+            //                      │      │      │      │ │      │ held │      │
+            display-name = "Num";
             bindings = <
-&kp TAB    &kp F1  &kp F2  &kp F3    &kp F4         &kp F5      &kp F6           &kp F7             &kp F8            &kp F9           &kp F10   &kp F11
-&trans     &trans  &trans  &trans    &kp PAGE_UP    &kp HOME    &kp PRINTSCREEN  &kp C_VOLUME_DOWN  &kp C_PLAY_PAUSE  &kp C_VOLUME_UP  &kp BSLH  &kp GRAVE
-&kp LSHFT  &trans  &trans  &trans    &kp PAGE_DOWN  &kp END     &kp UNDER        &kp PLUS           &kp LBRC          &kp RBRC         &kp PIPE  &kp TILDE
-                           &kp LGUI  &trans         &kp RET     &kp SPACE        &trans             &kp RALT
+&trans  &trans     &trans    &trans    &trans     &trans     &kp SLASH  &kp N7  &kp N8  &kp N9  &kp MINUS  &trans
+&trans  &kp LCTRL  &kp LALT  &kp LGUI  &kp LSHFT  &trans     &kp STAR   &kp N4  &kp N5  &kp N6  &kp PLUS   &kp EQUAL
+&trans  &trans     &trans    &trans    &trans     &trans     &kp N0     &kp N1  &kp N2  &kp N3  &kp DOT    &kp COMMA
+                             &trans    &trans     &trans     &trans     &trans  &trans
             >;
         };
 
-        extra_1 {
-            // -----------------------------------------------------------------------------------------
-            // |  TAB |  !  |  @  |  #  |  $  |  %  |   |  ^  |  &  |  *  |  (  |  )  | BKSP |
-            // | CTRL |     |     |     |     |     |   |  -  |  =  |  [  |  ]  |  \  |  `   |
-            // | SHFT |     |     |     |     |     |   |  _  |  +  |  {  |  }  | "|" |  ~   |
-            //                    | GUI |     | SPC |   | ENT |     | ALT |
-
-            display-name = "ExtraOne";
+        sym_layer {
+            // ╭──────┬──────┬──────┬──────┬──────┬──────╮ ╭──────┬──────┬──────┬──────┬──────┬──────╮
+            // │  `   │  !   │  @   │  #   │  $   │  %   │ │  ^   │  &   │  *   │  (   │  )   │      │
+            // │  ~   │  <   │  >   │  {   │  }   │  |   │ │  -   │  =   │  [   │  ]   │  \   │      │
+            // │      │  '   │  "   │  ;   │  :   │  ?   │ │  _   │  +   │  ,   │  .   │  /   │      │
+            // ╰──────┴──────┴──────┼──────┼──────┼──────┤ ├──────┼──────┼──────┼──────┴──────┴──────╯
+            //                      │      │      │      │ │ held │      │      │
+            display-name = "Sym";
             bindings = <
-&kp TAB     &kp EXCL      &kp AT        &kp HASH      &kp DLLR      &kp PRCNT       &kp PRINTSCREEN  &mkp LCLK       &mkp MCLK     &mkp RCLK        &kp RPAR  &kp BSPC
-&bt BT_CLR  &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4    &mmv MOVE_LEFT   &mmv MOVE_DOWN  &mmv MOVE_UP  &mmv MOVE_RIGHT  &kp BSLH  &kp GRAVE
-&kp LSHFT   &trans        &trans        &trans        &trans        &trans          &kp UNDER        &kp PLUS        &kp LBRC      &kp RBRC         &kp PIPE  &kp TILDE
-                                        &kp LGUI      &trans        &kp RET         &kp SPACE        &trans          &kp RALT
+&kp GRAVE  &kp EXCL  &kp AT   &kp HASH  &kp DLLR   &kp PRCNT     &kp CARET  &kp AMPS   &kp STAR   &kp LPAR  &kp RPAR   &trans
+&kp TILDE  &kp LT    &kp GT   &kp LBRC  &kp RBRC   &kp PIPE      &kp MINUS  &kp EQUAL  &kp LBKT   &kp RBKT  &kp BSLH   &trans
+&trans     &kp SQT   &kp DQT  &kp SEMI  &kp COLON  &kp QMARK     &kp UNDER  &kp PLUS   &kp COMMA  &kp DOT   &kp SLASH  &trans
+                              &trans    &trans     &trans        &trans     &trans     &trans
             >;
         };
 
+        sym_win_layer {
+            // Sym in Win/Linux mode: ` ~ ^ ' " are sent with a Space so they are not dead keys.
+            display-name = "SymWin";
+            bindings = <
+&dk_grv    &trans     &trans     &trans  &trans  &trans     &dk_caret  &trans  &trans  &trans  &trans  &trans
+&dk_tilde  &trans     &trans     &trans  &trans  &trans     &trans     &trans  &trans  &trans  &trans  &trans
+&trans     &dk_sqt    &dk_dqt    &trans  &trans  &trans     &trans     &trans  &trans  &trans  &trans  &trans
+                                 &trans  &trans  &trans     &trans     &trans  &trans
+            >;
+        };
+
+        nav_layer {
+            // ╭──────┬──────┬──────┬──────┬──────┬──────╮ ╭──────┬──────┬──────┬──────┬──────┬──────╮
+            // │      │      │      │      │      │      │ │ Home │ PgDn │ PgUp │ End  │ Del  │      │
+            // │      │ Ctl  │ Alt  │ Cmd  │ Sft  │      │ │  ←   │  ↓   │  ↑   │  →   │ Caps │      │
+            // │      │      │      │      │      │      │ │ M←   │ M↓   │ M↑   │ M→   │ LClk │ RClk │
+            // ╰──────┴──────┴──────┼──────┼──────┼──────┤ ├──────┼──────┼──────┼──────┴──────┴──────╯
+            //                      │      │ held │      │ │      │      │      │
+            display-name = "Nav";
+            bindings = <
+&trans  &trans     &trans    &trans    &trans     &trans     &kp HOME        &kp PG_DN       &kp PG_UP     &kp END          &kp DEL    &trans
+&trans  &kp LCTRL  &kp LALT  &kp LGUI  &kp LSHFT  &trans     &kp LEFT        &kp DOWN        &kp UP        &kp RIGHT        &kp CAPS   &trans
+&trans  &trans     &trans    &trans    &trans     &trans     &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_UP  &mmv MOVE_RIGHT  &mkp LCLK  &mkp RCLK
+                             &trans    &trans     &trans     &trans          &trans          &trans
+            >;
+        };
+
+        fun_layer {
+            // ╭──────┬──────┬──────┬──────┬──────┬──────╮ ╭──────┬──────┬──────┬──────┬──────┬──────╮
+            // │      │ Prev │ Play │ Next │ Bri- │ Bri+ │ │PrtSc │  F7  │  F8  │  F9  │ F10  │      │
+            // │      │ Ctl  │ Alt  │ Cmd  │ Sft  │      │ │      │  F4  │  F5  │  F6  │ F11  │      │
+            // │      │ Mute │ Vol- │ Vol+ │      │      │ │      │  F1  │  F2  │  F3  │ F12  │      │
+            // ╰──────┴──────┴──────┼──────┼──────┼──────┤ ├──────┼──────┼──────┼──────┴──────┴──────╯
+            //                      │ held │      │      │ │      │      │      │
+            display-name = "Fun";
+            bindings = <
+&trans  &kp C_PREV  &kp C_PP      &kp C_NEXT    &kp C_BRI_DN  &kp C_BRI_UP     &kp PSCRN  &kp F7  &kp F8  &kp F9  &kp F10  &trans
+&trans  &kp LCTRL   &kp LALT      &kp LGUI      &kp LSHFT     &trans           &trans     &kp F4  &kp F5  &kp F6  &kp F11  &trans
+&trans  &kp C_MUTE  &kp C_VOL_DN  &kp C_VOL_UP  &trans        &trans           &trans     &kp F1  &kp F2  &kp F3  &kp F12  &trans
+                                  &trans        &trans        &trans           &trans     &trans  &trans
+            >;
+        };
+
+        acc_layer {
+            // ╭──────┬──────┬──────┬──────┬──────┬──────╮ ╭──────┬──────┬──────┬──────┬──────┬──────╮
+            // │      │  à   │  â   │  é   │  è   │  ê   │ │  ë   │  ù   │  î   │  ô   │  œ   │      │
+            // │      │      │      │      │Shift │      │ │      │Shift │      │      │      │      │
+            // │      │  ä   │  ï   │  ç   │  ö   │  ü   │ │  û   │  «   │  »   │  €   │  æ   │      │
+            // ╰──────┴──────┴──────┼──────┼──────┼──────┤ ├──────┼──────┼──────┼──────┴──────┴──────╯
+            //                      │      │      │      │ │      │      │ held │
+            // Hold Shift (F or J) for capitals: À É Ç …
+            display-name = "Acc";
+            bindings = <
+&trans  &a_grv_m  &a_crc_m  &e_acu_m  &e_grv_m   &e_crc_m     &e_trm_m  &u_grv_m   &i_crc_m  &o_crc_m  &oe_m  &trans
+&trans  &trans    &trans    &trans    &kp LSHFT  &trans       &trans    &kp RSHFT  &trans    &trans    &trans &trans
+&trans  &a_trm_m  &i_trm_m  &c_ced_m  &o_trm_m   &u_trm_m     &u_crc_m  &lguil_m   &rguil_m  &euro_m   &ae_m  &trans
+                            &trans    &trans     &trans       &trans    &trans     &trans
+            >;
+        };
+
+        acc_win_layer {
+            // Same as Acc, for Win/Linux mode
+            display-name = "AccWin";
+            bindings = <
+&trans  &a_grv_w  &a_crc_w  &e_acu_w  &e_grv_w   &e_crc_w     &e_trm_w  &u_grv_w   &i_crc_w  &o_crc_w  &oe_w  &trans
+&trans  &trans    &trans    &trans    &kp LSHFT  &trans       &trans    &kp RSHFT  &trans    &trans    &trans &trans
+&trans  &a_trm_w  &i_trm_w  &c_ced_w  &o_trm_w   &u_trm_w     &u_crc_w  &lguil_w   &rguil_w  &euro_w   &ae_w  &trans
+                            &trans    &trans     &trans       &trans    &trans     &trans
+            >;
+        };
+
+        adj_layer {
+            // ╭──────┬──────┬──────┬──────┬──────┬──────╮ ╭──────┬──────┬──────┬──────┬──────┬──────╮
+            // │BT clr│ BT 0 │ BT 1 │ BT 2 │ BT 3 │ BT 4 │ │      │      │      │      │      │      │
+            // │ USB  │ BLE  │      │      │      │      │ │  OS  │      │      │      │      │      │
+            // │ Boot │Reset │      │      │      │      │ │      │      │      │      │Reset │ Boot │
+            // ╰──────┴──────┴──────┼──────┼──────┼──────┤ ├──────┼──────┼──────┼──────┴──────┴──────╯
+            //                      │      │ held │      │ │ held │      │      │
+            // OS = toggle Mac ⇄ Win/Linux.  Boot/Reset act on the half they are on.
+            display-name = "Adj";
+            bindings = <
+&bt BT_CLR   &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4     &none     &none  &none  &none  &none       &none
+&out OUT_USB &out OUT_BLE  &none         &none         &none         &none            &tog WIN  &none  &none  &none  &none       &none
+&bootloader  &sys_reset    &none         &none         &none         &none            &none     &none  &none  &none  &sys_reset  &bootloader
+                                         &trans        &trans        &trans           &trans    &trans &trans
+            >;
+        };
+
+        // Empty layers that can be turned on and filled in with ZMK Studio
+        extra_1 { status = "reserved"; };
         extra_2 { status = "reserved"; };
-
-        extra_3 { status = "reserved"; };
     };
 };

@@ -1,0 +1,54 @@
+parse_config:
+  raw_binding_map:
+    "&a_grv_m": {t: "à", s: "À"}
+    "&a_grv_w": {t: "à", s: "À"}
+    "&a_crc_m": {t: "â", s: "Â"}
+    "&a_crc_w": {t: "â", s: "Â"}
+    "&a_trm_m": {t: "ä", s: "Ä"}
+    "&a_trm_w": {t: "ä", s: "Ä"}
+    "&e_acu_m": {t: "é", s: "É"}
+    "&e_acu_w": {t: "é", s: "É"}
+    "&e_grv_m": {t: "è", s: "È"}
+    "&e_grv_w": {t: "è", s: "È"}
+    "&e_crc_m": {t: "ê", s: "Ê"}
+    "&e_crc_w": {t: "ê", s: "Ê"}
+    "&e_trm_m": {t: "ë", s: "Ë"}
+    "&e_trm_w": {t: "ë", s: "Ë"}
+    "&i_crc_m": {t: "î", s: "Î"}
+    "&i_crc_w": {t: "î", s: "Î"}
+    "&i_trm_m": {t: "ï", s: "Ï"}
+    "&i_trm_w": {t: "ï", s: "Ï"}
+    "&o_crc_m": {t: "ô", s: "Ô"}
+    "&o_crc_w": {t: "ô", s: "Ô"}
+    "&o_trm_m": {t: "ö", s: "Ö"}
+    "&o_trm_w": {t: "ö", s: "Ö"}
+    "&u_grv_m": {t: "ù", s: "Ù"}
+    "&u_grv_w": {t: "ù", s: "Ù"}
+    "&u_crc_m": {t: "û", s: "Û"}
+    "&u_crc_w": {t: "û", s: "Û"}
+    "&u_trm_m": {t: "ü", s: "Ü"}
+    "&u_trm_w": {t: "ü", s: "Ü"}
+    "&c_ced_m": {t: "ç", s: "Ç"}
+    "&c_ced_w": {t: "ç", s: "Ç"}
+    "&oe_m": {t: "œ", s: "Œ"}
+    "&oe_w": {t: "œ", s: "Œ"}
+    "&ae_m": {t: "æ", s: "Æ"}
+    "&ae_w": {t: "æ", s: "Æ"}
+    "&lguil_m": {t: "«", s: "«"}
+    "&lguil_w": {t: "«", s: "«"}
+    "&rguil_m": {t: "»", s: "»"}
+    "&rguil_w": {t: "»", s: "»"}
+    "&euro_m": {t: "€", s: "€"}
+    "&euro_w": {t: "€", s: "€"}
+    "&dk_sqt": "'"
+    "&dk_dqt": "\""
+    "&dk_grv": "`"
+    "&dk_caret": "^"
+    "&dk_tilde": "~"
+    "&sqt_w": {t: "'", s: "\""}
+    "&az_comma": {t: ",", s: "?"}
+    "&az_semi": {t: ";", s: "."}
+    "&az_colon": {t: ":", s: "/"}
+    "&tog 1": "OS Mac/Win"
+    "&bootloader": "Boot"
+    "&sys_reset": "Reset"
